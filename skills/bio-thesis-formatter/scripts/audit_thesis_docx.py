@@ -32,6 +32,7 @@ SCHOOL_CHECKS = {
     'Err-9', 'Layout-9', 'Err-8', 'Layout-BodySpacing', 'Ref-9', 'Tbl-3Line',
     'Fig-4', 'Fig-5', 'Fig-9-10', 'Acad-2', 'Acad-14', 'Acad-CV',
     'Err-2-11-12', 'Err-7', 'Err-14', 'Layout-7',
+    'Err-6-TemperaturePercent', 'Err-15',
 }
 
 CH1_STYLES = {"Heading1Chapter", "04", "Heading1", "heading 1"}
@@ -54,9 +55,19 @@ BUILTIN_SPECIES = (
     "Caenorhabditis elegans", "Escherichia coli", "Saccharomyces cerevisiae",
     "Danio rerio", "Arabidopsis thaliana", "Rattus norvegicus",
 )
-BAD_UNIT_U_RE = re.compile(r"(?<![A-Za-z0-9_])(\d+(?:\.\d+)?\s*)?u([LlgM])\b")
+BAD_UNIT_U_RE = re.compile(r"(?<![A-Za-z0-9_])(\d+(?:\.\d+)?\s*)?u([LlgM])(?![A-Za-z0-9_])")
 NO_SPACE_UNIT_RE = re.compile(
-    r"(?<![A-Za-z0-9\-–—_])(\d+(?:\.\d+)?)(mL|µL|μL|nL|mg|µg|μg|ng|kg|mM|µM|μM|nM|pM|kb|Mb|kDa|Da|rpm)\b"
+    r"(?<![A-Za-z0-9_])(\d+(?:\.\d+)?)(mL|µL|μL|nL|mg|µg|μg|ng|kg|mM|µM|μM|nM|pM|kb|Mb|kDa|Da|rpm)(?![A-Za-z0-9_])"
+)
+TEMP_PERCENT_SPACE_RE = re.compile(r"\d[\s\u00a0\u202f\u3000]+(?:°[\s\u00a0\u202f\u3000]*C|℃|%)|\d°[\s\u00a0\u202f\u3000]+C")
+QUANTITY_UNIT_RE = re.compile(
+    r"(?<![A-Za-z0-9_])\d+(?:\.\d+)?(?P<gap>[\s\u00a0\u202f\u3000]*)(?P<unit>µL|μL|mL|nL|µg|μg|mg|ng|kg|µM|μM|mM|nM|pM|L|g)(?![A-Za-z0-9_])"
+)
+ENZYME_FORMAT_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?P<stem>Taq|EcoR|BamH|Hind|Xho|Not|Nde|Kpn|Sal|Spe|Xba|Pst|Sma|Bgl|Nco|Sac|Apa|Sca|Mlu|Nhe|Age|Bsa|BsmB)(?P<gap>\s*)(?P<number>VIII|VII|VI|IV|III|II|I|V|[0-9]+)(?![A-Za-z0-9_])|(?<![A-Za-z0-9_])(?P<plain>Pfu)(?![A-Za-z0-9_])"
+)
+GRAVITY_RE = re.compile(
+    r"(?<![A-Za-z0-9_])\d+(?:[,，]\d{3})*(?:\.\d+)?\s*(?P<times>[×xX]\s*)?(?P<g>g)(?![A-Za-z0-9_])"
 )
 CJK_TIME_RE = re.compile(
     r"(?:(?:\d+(?:\.\d+)?|[一二三四五六七八九十两半]+)\s*(?:个?\s*小时|分钟|秒钟?)|\d+(?:\.\d+)?\s*[周天]|[一二三五六七八九十两]+\s*[周天]|四周(?:后|内|前|龄|期))"
@@ -387,6 +398,59 @@ def _formula_review(paragraph, styles):
     return issues
 
 
+def _typography_spans(paragraph, styles):
+    """合并活动文本并保留逐字符斜体状态，支持跨 run 的单位和名称。"""
+    parts, italics = [], []
+    for run in _live_word_items(paragraph, W + 'r'):
+        value = ''.join((child.text or '') if child.tag == W + 't'
+                        else '\t' if child.tag == W + 'tab'
+                        else '\n' if child.tag in (W + 'br', W + 'cr') else ''
+                        for child in run)
+        parts.append(value)
+        italics.extend([styles.effective_italic(run, paragraph)] * len(value))
+    return ''.join(parts), italics
+
+
+def _quantity_and_name_issues(text, italics, genes, species):
+    """检查自查清单明确的字形；有歧义的生物命名仍留给人工复核。"""
+    units, gravity, gravity_review, names = [], [], [], []
+    for match in QUANTITY_UNIT_RE.finditer(text):
+        unit = match.group('unit')
+        if match.group('gap') != ' ':
+            units.append(f'数字与单位之间应有一个英文半角空格: {match.group()!r}')
+        if unit != 'g' and any(italics[match.start('unit'):match.end('unit')]):
+            units.append(f'单位应为正体: {match.group()!r}')
+    for match in GRAVITY_RE.finditer(text):
+        before = re.split(r'[，,。；;\n]', text[:match.start()])[-1]
+        after = re.split(r'[，,。；;\n]', text[match.end():])[0]
+        is_mass = bool(re.search(r'(?:称取|称量|称重|重量|质量|weigh(?:ed|ing)?|mass)(?:为|是|约|of|at|[:：])?\s*$', before, re.I))
+        is_rcf = bool(match.group('times')) or (not is_mass and (
+            bool(re.search(r'(?:离心力|重力加速度|\brcf\b|centrifug\w*)[^。；;]*$', before, re.I))
+            or bool(re.match(r'\s*(?:下|条件下)?\s*(?:离心|centrifug)', after, re.I))))
+        if not is_mass and not is_rcf:
+            gravity_review.append(f'g 的质量/离心语义待人工确认（建议离心条件明确写 × g）: {match.group()!r}')
+            continue
+        if italics[match.start('g')] != is_rcf:
+            gravity.append(f'{"离心/重力加速度 g 应为斜体" if is_rcf else "质量单位 g 应为正体"}: {match.group()!r}')
+    for match in ENZYME_FORMAT_RE.finditer(text):
+        stem = 'plain' if match.group('plain') else 'stem'
+        if not all(italics[match.start(stem):match.end(stem)]):
+            names.append(f'酶名主体应为斜体: {match.group()!r}')
+        if stem == 'stem':
+            if match.group('gap') != ' ':
+                names.append(f'内切酶罗马数字前应有一个英文半角空格: {match.group()!r}')
+            if match.group('number').isdigit():
+                names.append(f'内切酶编号应使用罗马数字: {match.group()!r}')
+            elif any(italics[match.start('number'):match.end('number')]):
+                names.append(f'内切酶罗马数字应为正体: {match.group()!r}')
+    for label, values in (('基因', genes), ('拉丁物种名', species)):
+        for value in values:
+            for match in re.finditer(rf'(?<![A-Za-z0-9_]){re.escape(value)}(?![A-Za-z0-9_])', text):
+                if not all(italics[match.start():match.end()]):
+                    names.append(f'{label}未完整斜体: {value}')
+    return units, gravity, gravity_review, names
+
+
 def _parse_svg_font_pt(raw_val: str | None) -> float | None:
     if not raw_val:
         return None
@@ -634,11 +698,13 @@ class StyleResolver:
         self.styles: dict[str, ET.Element] = {}
         self.default_paragraph_style: str | None = None
         self.default_vertical_alignment: str | None = None
+        self.default_italic = False
         self.theme_fonts = _load_theme_fonts(theme_root)
         self.default_fonts: dict[str, str] = {}
         self.default_p_jc: str = "left"
         if styles_root is None:
             return
+        self.default_italic = _on(styles_root.find(f'./{W}docDefaults/{W}rPrDefault/{W}rPr/{W}i'))
         va = styles_root.find(f'./{W}docDefaults/{W}rPrDefault/{W}rPr/{W}vertAlign')
         if va is not None:
             self.default_vertical_alignment = va.get(W + 'val')
@@ -759,17 +825,19 @@ class StyleResolver:
         return val
 
     def effective_italic(self, r: ET.Element, p: ET.Element | None = None) -> bool:
-        val = False
+        val = self.default_italic
         nodes = []
         if p is not None:
             nodes.extend(self._chain(_p_style(p) or self.default_paragraph_style))
         nodes.extend(self._r_chain(r))
-        nodes.append(r)
         for node in nodes:
-            rpr = node.find(f"./{W}rPr")
-            if rpr is not None and rpr.find(f"./{W}i") is not None:
-                i = rpr.find(f"./{W}i")
-                val = i.get(f"{W}val", "1") not in ("0", "false", "off")
+            # In styles, italic is a toggle; false leaves the inherited state unchanged.
+            if _on(node.find(f'./{W}rPr/{W}i')):
+                val = not val
+        # Direct run formatting is an absolute override, including explicit false.
+        direct = r.find(f'./{W}rPr/{W}i')
+        if direct is not None:
+            val = _on(direct)
         return val
 
     def effective_ascii_font(self, r: ET.Element, p: ET.Element | None = None) -> str:
@@ -1272,7 +1340,7 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
         font_issues: list[str] = []
         spacing_issues: list[str] = []
         body_spacing = str(round(20 * float(typography.get('body_line_pt', 20))))
-        latin_fonts = {typography.get('latin_font', 'Times New Roman').casefold(), 'arial'}
+        latin_fonts = {typography.get('latin_font', 'Times New Roman').casefold()}
         body_checked = 0
         field_depth = 0
         for p in body_paras:
@@ -1555,8 +1623,6 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
         ref_style_issues: list[str] = []
         seen_titles: dict[str, int] = {}
         dup_refs: list[str] = []
-        cjk_seen_in_refs = False
-        ref_lang_order_issues: list[str] = []
 
         if en_cite_count > 0 and not template and not preset.get('audit', {}).get('allow_live_citations', False):
             ref_fmt_issues.append(f"文档仍含 {en_cite_count} 个未解除域代码的 EN.CITE 标记")
@@ -1586,11 +1652,6 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
                 seen_titles[norm_key] = rnum
 
             is_cjk_ref = bool(re.search(r"[\u4e00-\u9fff]", rbody))
-            if is_cjk_ref:
-                cjk_seen_in_refs = True
-            elif cjk_seen_in_refs and citation_style == "nature":
-                ref_lang_order_issues.append(f"文献 {rnum}: 中文文献之后又出现英文文献（应先英后中）")
-
             if citation_style == "nature":
                 stripped_doi = DOI_RE.sub("", rbody).strip()
                 is_published_vol_page = bool(
@@ -1607,8 +1668,8 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
                     ref_fmt_issues.extend(f'文献 {rnum}: {issue}' for issue in _nature_author_title(runs, rp, styles))
                     if re.search(r"\b\d+-\d+\s*\(\d{4}\)", rbody):
                         ref_fmt_issues.append(f"文献 {rnum} 页码使用了短连字符 - 而不是 en-dash –")
-                    if re.search(r"\(\d{4}\)\.$", rbody):
-                        ref_fmt_issues.append(f"文献 {rnum} 年份括号后不应有多余句点")
+                    if re.search(r"\d+\s*[–-]\s*\d+\s*[,.;]\s*\(\d{4}\)", rbody):
+                        ref_fmt_issues.append(f"文献 {rnum} 页码与年份括号之间不应加标点")
                 if preset.get("audit", {}).get("forbid_published_doi", True) and DOI_RE.search(rbody) and not is_ahead_online:
                     ref_fmt_issues.append(f"文献 {rnum} 已正式见刊（含卷期页码），除在线未见刊外请移除 DOI")
             else:  # gb7714
@@ -1631,14 +1692,14 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
             ref_closure_issues.append(f"正文引用序号越界或文末缺录: {sorted(cited_nums - expected_refs)}")
 
         ref_empty = not ref_nums and not cited_nums and en_cite_count == 0
-        ref2_has_fail = bool(ref_seq_issues or ref_fmt_issues or ref_lang_order_issues or dup_refs)
+        ref2_has_fail = bool(ref_seq_issues or ref_fmt_issues or dup_refs)
         results.append(
             CheckResult(
                 "Ref-2-7",
                 f"引用规范-2..7({citation_style}格式/去DOI/序/去重)",
                 "FAIL" if ref2_has_fail else ("WARN" if ref_empty else "PASS"),
                 "未检出文献条目或正文引文，无法核验文献格式" if (ref_empty and not ref2_has_fail) else f"共核验 {len(ref_nums)} 条文献 (EN.CITE={en_cite_count})",
-                (ref_seq_issues + ref_lang_order_issues + dup_refs + ref_fmt_issues)[:15]
+                (ref_seq_issues + dup_refs + ref_fmt_issues)[:15]
                 or (["未找到标准参考文献节且正文未检出可识别引文"] if ref_empty else []),
             )
         )
@@ -1779,14 +1840,31 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
         punct_issues: list[str] = []
         space_issues: list[str] = []
         bio_italic_issues: list[str] = []
+        temperature_percent_issues: list[str] = []
+        gravity_issues: list[str] = []
+        gravity_review: list[str] = []
         user_genes = [g.strip() for g in (args.genes or "").split(",") if g.strip()]
         user_species = [s.strip() for s in (args.species or "").split(",") if s.strip()] + list(BUILTIN_SPECIES)
 
-        for p in prose_paras:
+        # 摘要和正文共用核验；表格只遍历活动段落，排除删除内容与文本框。
+        typography_paras = []
+        for index, block in enumerate(blocks[:prose_end]):
+            candidates = [block] if block.tag == W + 'p' else list(_live_word_items(block, W + 'p'))
+            for p in candidates:
+                if (index >= body_start or _p_style(p) in (ABS_ZH_STYLES | ABS_EN_STYLES)) and not _is_toc_para(p) and _p_style(p) not in BIB_STYLES:
+                    typography_paras.append(p)
+        for p in typography_paras:
             ps = _p_style(p)
-            t = _p_text(p).strip()
+            t, italic_chars = _typography_spans(p, styles)
             if not t:
                 continue
+            local_units, local_gravity, local_review, local_names = _quantity_and_name_issues(t, italic_chars, user_genes, user_species)
+            unit_issues.extend(local_units)
+            gravity_issues.extend(local_gravity)
+            gravity_review.extend(local_review)
+            bio_italic_issues.extend(local_names)
+            for m in TEMP_PERCENT_SPACE_RE.finditer(t):
+                temperature_percent_issues.append(f'按自查清单，°C 和 % 前不留空格，°C 内也不拆开: {m.group()!r}')
             for m in BAD_UNIT_U_RE.finditer(t):
                 unit_issues.append(f"单位 u 应改 µ/μ: {m.group(0)!r}")
             for m in NO_SPACE_UNIT_RE.finditer(t):
@@ -1815,19 +1893,6 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
                             punct_issues.append(f"设备/试剂与厂商间误用顿号（应为中文逗号“，”）: {m_v.group(0)[:40]!r}")
             if ps in ABS_EN_STYLES and re.search(r"[，。；：（）“”‘’、]", t):
                 punct_issues.append(f"英文摘要含中文标点: {t[:40]!r}")
-            for m in ENZYME_NO_SPACE_RE.finditer(t):
-                bio_italic_issues.append(f"内切酶罗马数字前缺空格: {m.group(0)!r}")
-            for r in p.findall(f".//{W}r"):
-                rt = _r_text(r)
-                if not rt:
-                    continue
-                is_it = styles.effective_italic(r, p)
-                for g in user_genes:
-                    if re.search(rf"\b{re.escape(g)}\b", rt) and not is_it:
-                        bio_italic_issues.append(f"基因未斜体: {g} in {rt[:30]!r}")
-                for sp in user_species:
-                    if sp in rt and not is_it:
-                        bio_italic_issues.append(f"拉丁物种名未斜体: {sp} in {rt[:30]!r}")
 
         space_scope_paras = [
             p
@@ -1851,6 +1916,13 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
                         if unit_issues or formula_review else '单位、微升符号及化学式规范')
         results.append(CheckResult("Err-4-5-6", "常见错误-4/5/6(化学式下标/µL/数字单位空格)",
                                    unit_status, unit_summary, (unit_issues + formula_review)[:12]))
+        results.append(CheckResult('Err-6-TemperaturePercent', '常见错误-6(°C和%前不得留空格)',
+                                   'FAIL' if temperature_percent_issues else 'PASS',
+                                   f'发现 {len(temperature_percent_issues)} 处温度/百分号空格问题', temperature_percent_issues[:12]))
+        results.append(CheckResult('Err-15', '常见错误-15(质量g正体与离心g斜体)',
+                                   'FAIL' if gravity_issues else 'WARN' if gravity_review else 'PASS',
+                                   f'发现 {len(gravity_issues)} 处 g 正斜体问题，{len(gravity_review)} 处语义待复核',
+                                   (gravity_issues + gravity_review)[:12]))
 
         ch1_headings = [
             i for i, el in enumerate(blocks)
@@ -1876,7 +1948,7 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
         results.append(CheckResult("Err-7", "常见错误-7(实验程序时间单位中英文统一)", "FAIL" if (has_cjk_t and has_eng_t) else "PASS", f"实验程序中文时间={has_cjk_t}, 英文时间={has_eng_t}", ["实验程序章节同时混用中文时间单位与英文缩写（须全文统一中文或英文）"] if (has_cjk_t and has_eng_t) else []))
         results.append(CheckResult("Err-2-11-12", "常见错误-2/11/12(中英文标点与多子图/厂商逗号)", "PASS" if not punct_issues else "FAIL", "中英文标点、多子图及设备厂商逗号规范" if not punct_issues else f"发现 {len(punct_issues)} 处标点混用", punct_issues[:12]))
         results.append(CheckResult("Err-14", "常见错误-14(中文后全角空格与英文后半角空格)", "PASS" if not space_issues else "FAIL", "中英文空格规范" if not space_issues else f"发现 {len(space_issues)} 处中英文空格异常", space_issues[:12]))
-        results.append(CheckResult("Acad-15-16", "学术规范-15/16/常见错误-13(基因/物种/内切酶斜体与空格)", "PASS" if not bio_italic_issues else "FAIL", "物种名、基因名及内切酶检查通过" if not bio_italic_issues else f"发现 {len(bio_italic_issues)} 处斜体或空格问题", bio_italic_issues[:12]))
+        results.append(CheckResult("Acad-15-16", "学术规范-15/16/常见错误-13(基因/物种/内切酶斜体与空格)", "PASS" if not bio_italic_issues else "FAIL", "已识别酶名、内置及指定物种名、指定基因名未检出字形问题；蛋白、突变体和未列名称仍需人工确认" if not bio_italic_issues else f"发现 {len(bio_italic_issues)} 处斜体或空格问题", bio_italic_issues[:12]))
 
         # Layout-7 abbreviation first expansion check per scope
         abs_zh = [p for p in all_paras if _p_style(p) in ABS_ZH_STYLES]
@@ -1978,6 +2050,8 @@ def _manual_review(review_stage: str) -> list[dict[str, str]]:
         ("rendered-pages", "按学校要求，在 Word 打印布局或最终 PDF 中核对封面、各节起始页、页码与页眉，并检查空白页与孤行。"),
         ("rendered-figures-tables", "如有图表，在最终 PDF 中逐一检查图注与图片是否同页、图中文字是否不小于 6 号字（7.5 pt）且标尺统一、表格跨页表头是否重复。"),
         ("refresh-fields", "如有目录或交叉引用，在 Word 副本中更新这些域，重新导出 PDF，抽查目录页码、图表编号和跳转位置。"),
+        ("checklist-semantics", "按原始67项清单逐项人工确认论证、来源与统计：不得直接沿用已发表的具体实验数据；区分相关与因果，核对显著或不显著结论对应的方法与P值；未适用项注明原因。自动检查通过不代表67项全部通过。"),
+        ("biological-names", "核对所有基因、蛋白、突变体与物种名称及序列方向；自动字形检查只覆盖内置或显式指定名称，不能辨别同名基因与蛋白，也不能代替命名和生物学含义核验。"),
     ]
     if review_stage == "blind":
         tasks.append(("blind-images-signatures", "逐页查看图片、扫描签名和图中标识，并打开嵌入附件，确认作者和导师身份已按盲审要求处理。"))

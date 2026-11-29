@@ -19,7 +19,7 @@ For an existing manuscript, route “check my draft” to `audit`. For a full ro
 
 ## Scope & Tool Separation
 
-Start with the user's template and chosen rules. Use the CLI to create a new draft or audit an existing one. The editable checklist includes automatic checks, visual inspection and human judgment. Cite individual results and their scope when reporting to the author.
+Start with the user's template and chosen rules. Use the CLI to create a new draft or audit an existing one. The editable checklist preserves the 67 original qualify checklist items (2026-05-07). It includes automatic checks, visual inspection and human judgment. Read [the item mapping](references/self-check-67-matrix.md) before describing coverage. The default requires 37°C and 95% without spaces, upright μL, and italic g for relative centrifugal force versus upright g for mass. Automated PASS never certifies all 67 items. Cite individual results and their scope when reporting to the author.
 
 ## Python & Runtime Environment
 

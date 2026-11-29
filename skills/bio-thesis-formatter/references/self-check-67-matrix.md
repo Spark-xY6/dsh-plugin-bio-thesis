@@ -1,101 +1,105 @@
-# 67-Item Self-Check Matrix & Automated Audit Mapping
+# 67 项自查表：原始条目与实际检查范围
 
-Mapping between the **67 checklist items** in `resources/bio-thesis-self-check-67.docx` (`22 + 9 + 10 + 9 + 17`) and the checks in `scripts/audit_thesis_docx.py`. These rigorous defaults apply automatically unless an institutional `--template` or custom `--profile-config` specifies different requirements. Select entries according to the school instructions and the work being submitted; mark irrelevant items as not applicable. With `--template`, institutional checks in `SCHOOL_CHECKS` default to `INFO` unless opted in via `audit.template_checks`.
+依据 qualify《模版--研究生毕业论文写作规范自查清单-2026年5月7日版.pdf》（3 页），按原编号保留 22 + 9 + 10 + 9 + 17 项。源文件 SHA-256：`1251a995c083e468542be680882bb77fa40cffa15ea78adc8d283cb50224e04c`。可导出的 Word 清单为 `resources/bio-thesis-self-check-67.docx`；它不是已经完成的审计报告。
 
-Items marked **Manual / Visual QA** require human or live Word/PDF inspection and are never claimed as verified by XML parsing alone.
+**自动 PASS 只代表该检查已实现的模式未检出问题，不代表对应原条目全部成立，更不代表 67 项全部通过。** 下表“筛查”均需结合所列人工核验。原表 V-6 明确要求 **37°C、95% 无空格**，普通单位如 10 μL 留一个半角空格。
 
-## I. 学术规范与写作 (Items 1–22)
+默认体例采用原表要求。外部 `--template` 下，`SCHOOL_CHECKS` 中校级规则默认 INFO；可通过 `audit.template_checks` 显式启用。GB/T 7714 等是另外可选配置，不得占用或替换原表 IV-5“引用字体”的编号。
 
-| # | Requirement Summary | Automated Check ID / QA Mode |
-| :---: | :--- | :--- |
-| 1 | Identify sources and avoid unattributed copying | Manual QA |
-| 2 | Adapted literature figures unified in style, cited after title, `修改自 Author et al., Year。` placed at **caption end** | Auto `Acad-2` + Visual QA |
-| 3 | Credit external figures, tables and source materials | Manual QA |
-| 4 | Formal Chinese scientific grammar, non-colloquial prose | Manual QA |
-| 5 | English abstract & prose free of grammar/spelling defects | Manual / Word Proofing |
-| 6 | Consistent plotting palette, font scale, and stroke style | Visual QA |
-| 7 | Consistent narrative tone and terminology across chapters | Manual QA |
-| 8 | Claims and external methods properly cited | Manual QA |
-| 9 | Priority claims supported by literature & evidence | Manual QA |
-| 10 | Collaborative credits clear (`final` names vs `blind` anonymous lab phrasing) | Auto `Acad-10-Blind` + Manual QA |
-| 11 | Zero typos; sequence polarity marked (`5′-`/`3′-`/`N-`/`C-`) | Manual QA |
-| 12 | When using statistical tests, document the method, sample size and applicable statistics | Manual QA |
-| 13 | Avoid first-person pronouns (`我`/`我们`/`本人`); single consistent self-term (`本论文`/`本研究`/`本工作`) | Auto `Acad-14` |
-| 14 | Genes italic, proteins roman, mutants lowercase italic | Auto `Acad-15-16` (`--genes`) |
-| 15 | Species binomials italic; restriction/DNA enzymes italic w/ space before Roman numeral (`EcoR I`, `Taq I`) | Auto `Acad-15-16` (`--species`) |
-| 16 | Chinese enumerations use `、`; English enumerations use `,` | Auto `Err-2-11-12` + Manual QA |
-| 17 | Reference & chemical formula parentheses use ASCII `()` | Auto `Err-2-11-12`, `Ref-2-7` |
-| 18 | Correlation distinguished from causation | Manual QA |
-| 19 | Novel genes/molecules follow field nomenclature | Manual QA |
-| 20 | Section `1.2` presents prospective aims & significance, not a retrospective summary | Manual QA |
-| 21 | Author CV & publication list attached after References in final theses/reports (`blind` stage redacted) | Auto `Acad-CV`, `Acad-10-Blind` |
-| 22 | English abstract & English prose spell/grammar checked; quantitative bounds documented | Manual / Word Proofing |
+## I. 学术写作规范（22 项）
 
-## II. 页面、分节与整体排版 (Items 1–9)
+| 原编号 | 原要求要点 | 实际覆盖与仍需核验 |
+| --- | --- | --- |
+| 1 | 不大段复制文献、同学文字，不在章节间重复长段 | 人工核对来源与重复内容 |
+| 2 | 文献图表改绘、汉化与统一风格；标题后引用，图注末注明修改自 | Acad-2 筛查来源说明位置；实际改绘、文字翻译和引文对应人工核验 |
+| 3 | 不直接使用已发表的具体实验数据，包括胶图、测量和统计数据 | 人工检查；注明出处不能替代这一要求 |
+| 4 | 中文语法正确、避免口语 | 人工 |
+| 5 | 英文语法正确 | 人工 |
+| 6 | 全文作图风格统一 | 逐图视觉核验 |
+| 7 | 全文行文风格统一 | 人工 |
+| 8 | 他人的重要陈述和结果有对应引用 | 人工核对语句与原始来源 |
+| 9 | 首次、领先、最高等声明有充分调研证据 | 人工 |
+| 10 | 合作贡献明确；盲审匿名，最终提交写具体姓名 | Acad-10-Blind 筛指定敏感词与已知署名模式；贡献真实性及图中文字人工核验 |
+| 11 | 无错别字；核酸和蛋白序列指明方向 | 人工；不由单位检查代替 |
+| 12 | 英文摘要经 Word 拼写与语法检查无报错 | Word 原生检查及人工复读 |
+| 13 | 有或无显著性差异均说明检验方法与 P-value，分析有效 | 人工核对数据、方法与结论；不能只看图 |
+| 14 | 不写“我如何如何”，客观自称全文一致 | Acad-14 筛第一人称和自称模式；语境人工确认 |
+| 15 | 基因斜体、蛋白正体、突变体小写斜体 | Acad-15-16 检查 --genes 指定名称字形；同名基因/蛋白辨别、突变体和未列名称人工 |
+| 16 | 拉丁物种名、酶名主体斜体；罗马数字正体且前一空格 | Acad-15-16 检查内置/指定物种与已识别酶（如 *Taq* I、*Pfu*、*BamH* I）；未列名称人工 |
+| 17 | 中文并列事物用顿号，英文摘要用英文逗号 | Err-2-11-12 筛部分混用模式；完整并列语义人工 |
+| 18 | 参考文献和分子式使用半角括号 | Err-2-11-12、Ref-2-7 筛查；完整语境人工 |
+| 19 | 不把相关写成因果，不夸大结果 | 人工；未实现自动论证判断 |
+| 20 | 新分子按生物学意义和命名规则命名，不以 X/Y 明显保密 | 人工；未实现命名合理性自动判断 |
+| 21 | 最终稿参考文献后有作者简历与成果列表 | Acad-CV、Acad-10-Blind 筛结构和署名；实际内容人工 |
+| 22 | 目的、主要内容与意义写科学问题及拟开展研究，不写成总结 | 人工；章节存在不证明内容合格 |
 
-| # | Requirement Summary | Automated Check ID / QA Mode |
-| :---: | :--- | :--- |
-| 1 | A4 & margins match preset (`3.0/2.5/2.6/2.6 cm`, `mirrorMargins`, `evenAndOddHeaders`) | Auto `Layout-Settings`, `Layout-1`, `Layout-SecNum` |
-| 2 | Chapter & front/back matter order matches degree/milestone mode | Bundled starter scaffold or supplied template + manual review of the finished document |
-| 3 | Script fonts unified (`宋体`/`黑体`/`Times New Roman`) | Auto `Err-8` |
-| 4 | Font sizes conform to `styles.xml` hierarchy | Defined in master styles |
-| 5 | Exact line spacing (`20 pt` body / `16 pt` refs) & indents unified | `Layout-BodySpacing` for recognized body styles, `Ref-9` for bibliography line spacing/alignment, manual verification for other styles and indents |
-| 6 | English letters, numerals, Greek (`α`, `β`, `μ`), and `°C` use Latin font (`TNR`/`Arial`) | Auto `Err-8` |
-| 7 | Acronyms expanded once in Chinese Abstract, English Abstract, and Main Body | Auto `Layout-7` (`WARN`) |
-| 8 | No widow/orphan headers or broken split tables | Visual / PDF QA |
-| 9 | Abstracts, body prose, figure captions, and bibliography justified (`both`) | Auto `Layout-9`, `Ref-9` |
+## II. 整体排版（9 项）
 
-## III. 插图、表格与图注 (Items 1–10)
+| 原编号 | 原要求要点 | 实际覆盖与仍需核验 |
+| --- | --- | --- |
+| 1 | A4；上下左右边距 3.0/2.5/2.6/2.6 cm；装订线0；镜像；页眉2.0、页脚1.75 cm | Layout-Settings、Layout-1、Layout-SecNum 筛结构，最终页面视觉核验 |
+| 2 | 各章标题与模板一致 | 起稿模板提供结构；终稿逐章人工比对 |
+| 3 | 各部分字体统一 | Err-8 筛已识别正文/标题字体；其余人工 |
+| 4 | 各部分字号统一 | 底稿样式定义；仅有样式定义不证明终稿全部执行，人工核验 |
+| 5 | 各部分段落格式统一 | Layout-BodySpacing、Ref-9 筛已识别段落；其余缩进间距人工 |
+| 6 | 英文、数字、希腊字母和 °C 用 Times New Roman | Err-8 筛支持范围；正文不放行 Arial，图序字体单独处理 |
+| 7 | 摘要、正文分别首次展开缩写，后续不重复 | Layout-7 启发式 WARN，人工确认全称、首次位置与遗漏 |
+| 8 | 无孤行或大片空白 | Word/PDF 视觉核验 |
+| 9 | 文本、图注等段落两端对齐 | Layout-9、Ref-9 筛已识别样式；实际页面人工 |
 
-| # | Requirement Summary | Automated Check ID / QA Mode |
-| :---: | :--- | :--- |
-| 1 | Sequential chapter/appendix numbering (`图 1.1`, `表 2.1`, `A.1`) | Auto `Fig-1` |
-| 2 | Figures/tables and captions/notes remain together cleanly | Visual / `keepNext` + `cantSplit` |
-| 3 | Every figure and table cited in main body prose | Auto `Fig-3-8` |
-| 4 | Caption (`FigureCaption`) & table title (`TableTitle`) selective bolding; 3-line borders (`1.5 pt / 0.75 pt / nil`) | Auto `Fig-4`, `Tbl-3Line` |
-| 5 | In-figure text **`>= 6 号字` (`7.5 pt`)**; unified custom scale bars (never raw instrument overlays) | Auto `Fig-5` (DrawingML/SVG runs) + Visual PDF QA |
-| 6 | Balanced figure density; no oversized/overflowing panels | Visual QA |
-| 7 | High-resolution / crisp vector output (not accidentally rasterized) | Auto `Pkg-Media` + Visual QA |
-| 8 | Every figure/table substantively interpreted in text | Auto `Fig-3-8` + Manual QA |
-| 9 | Panel labels uppercase (`A, B, C`; recommended `10 pt Arial`) | Auto `Fig-9-10` + Visual QA |
-| 10 | Detailed explanatory captions (no single-line title captions) | Auto `Fig-9-10` |
+## III. 图表要求（10 项）
 
-## IV. 文献引用与著录规范 (Items 1–9)
+| 原编号 | 原要求要点 | 实际覆盖与仍需核验 |
+| --- | --- | --- |
+| 1 | 图表按出现顺序编号 | Fig-1 筛编号模式；特殊附录人工 |
+| 2 | 图表、题注、表注同页，布局合理无大片空白 | Word/PDF 视觉核验，XML 属性不是分页证明 |
+| 3 | 所有图表在正文引用 | Fig-3-8 筛编号出现；语义对应人工 |
+| 4 | 图表标题格式按模板统一 | Fig-4、Tbl-3Line 筛支持格式；完整样式人工 |
+| 5 | 图内字≥6号（7.5 pt）；标尺统一自绘，不留原图标尺 | Fig-5 仅筛可解析的 DrawingML/SVG 文字；栅格字、标尺与最终缩放后字号视觉核验 |
+| 6 | 主题突出、容量和尺寸适当 | 视觉核验 |
+| 7 | 清晰、分辨率足够 | Pkg-Media 仅验证包/媒体及基线哈希，清晰度视觉核验 |
+| 8 | 正文描述、说明或讨论所有图表 | Fig-3-8 仅筛引用；是否实质讨论人工 |
+| 9 | 图序 A/B/C 格式统一，建议 10 pt Arial | Fig-9-10 筛题注中的标签模式；图中实际字形字号视觉核验 |
+| 10 | 图注详细，不能只有一句标题 | Fig-9-10 筛简短题注模式；说明是否完整人工 |
 
-| # | Requirement Summary | Automated Check ID / QA Mode |
-| :---: | :--- | :--- |
-| 1 | Citation placement & format match active `--citation-style` (`nature` superscript before punctuation vs `gb7714` `[1]`); no raw `ADDIN EN.CITE` | Auto `Ref-1`, `Ref-2-7` |
-| 2 | Nature 7-point check: spaced initials, `&`, sentence-case title, *italic* journal, **bold** vol, en-dash `–`, `(Year)` w/o trailing `.` | Auto `Ref-2-7` (`nature`) |
-| 3 | **No DOI except on online-ahead-of-print / preprint entries** lacking formal volume & page numbers (`audit.forbid_published_doi`) | Auto `Ref-2-7` |
-| 4 | Nature titles sentence-case | Auto `Ref-2-7` |
-| 5 | GB/T 7714 document type markers (`[J]`, `[M]`, `[D]`, etc.) & metadata present | `Ref-2-7` screens type markers and missing journal/year patterns. Complete metadata and publisher rules require manual review. |
-| 6 | Journal casing & English-before-Chinese sorting consistent (`eLife`/`iScience`) | Auto `Ref-2-7` |
-| 7 | No duplicate bibliography entries | Auto `Ref-2-7` |
-| 8 | Bidirectional closure between body citations and bibliography | Auto `Ref-8` |
-| 9 | `BibEntry` exact `16 pt` line spacing, justified, hanging indent | Auto `Ref-9` |
+## IV. 引用规范（9 项）
 
-## V. 专业体例与常见排版错误 (Items 1–17)
+| 原编号 | 原要求要点 | 实际覆盖与仍需核验 |
+| --- | --- | --- |
+| 1 | Nature 上标引用置于标点前 | Ref-1、Ref-2-7 筛标记；Word 渲染人工 |
+| 2 | 作者、题名、刊名、卷页年符合 Nature 示例 | Ref-2-7 部分模式筛查；页码与年份间无标点，原例 285–298 (2017). 的句末点允许；刊名和卷号的完整语义位置人工 |
+| 3 | 仅在线未正式见刊条目可含 DOI | Ref-2-7 根据卷页模式启发式判断；不能由“未识别卷页”证明未见刊，实际出版状态人工核实 |
+| 4 | 题名句首大写 | Ref-2-7 仅筛全大写等明显模式；专名和完整 sentence case 人工 |
+| 5 | 引用字体按模板统一 | 字体部分受 Err-8 支持范围约束，逐条及模板对照人工 |
+| 6 | 刊名首字母按规则大写，eLife/iScience 例外 | Ref-2-7 部分筛查；刊名官方拼写人工 |
+| 7 | 文献不重复 | Ref-2-7 筛归一化重复；书目信息差异导致的隐性重复人工 |
+| 8 | 所列文献均在正文引用 | Ref-8 筛序号闭合；引用是否支持句意人工 |
+| 9 | 固定16磅行距、两端对齐 | Ref-9 检已识别参考文献段落 |
 
-| # | Requirement Summary | Automated Check ID / QA Mode |
-| :---: | :--- | :--- |
-| 1 | TOC fields refreshed (`F9`) with unbroken dot leaders & bold `TOC1` | Auto `Layout-TOC` + Word `F9` |
-| 2 | No half-width/full-width punctuation mixing in body | Auto `Err-2-11-12` |
-| 3 | Re-drawn/cropped literature graphics clean of stray artifacts & cited | Visual QA + `Acad-2` |
-| 4 | Chemical formulas/ions formatted cleanly (`CO₂`, `H₂O`, `pH`) | Auto `Err-4-5-6` |
-| 5 | Units standardized (`L`, `mL`, `µL`, never `uL`/`ug`/`uM`; `mM` vs `mm`) | Auto `Err-4-5-6` |
-| 6 | Single ASCII space between number & unit (`%` and `°C` excepted) | Auto `Err-4-5-6` |
-| 7 | Experimental procedure time units uniformly Chinese (`周`/`天`/`小时`/`分钟`/`秒`) OR English (`h/hr`, `min`, `s/sec`), never mixed | Auto `Err-7` |
-| 8 | All Latin/numeric runs inside Chinese headings & body use English fonts | Auto `Err-8` |
-| 9 | Single half-width space between heading number and title | Auto `Err-9` |
-| 10 | Long headings break at semantic boundaries | Visual / Word QA |
-| 11 | Duplex page-numbering / header continuity across sections | Auto `Layout-SecNum` + Visual QA |
-| 12 | Equipment/vendor pairs (`P-2000，Sutter Instrument`) & multi-subpanel refs (`图 1.1 A，B`) use Chinese comma `，` | Auto `Err-2-11-12` |
-| 13 | Genes, species, and restriction enzymes properly italicized | Auto `Acad-15-16` |
-| 14 | Script-matched spacing: half-width space after English/numerals (`50 mL`), full-width space (`　`) when separating Chinese items (`姓名：XXX　性别：X`) | Auto `Err-14` |
-| 15 | Upright `g` (gram) vs italic *g* (centrifugal force) | Manual QA |
-| 16 | Accurate `-` hyphen, `–` en dash, `—` em dash, and `~` high-energy bond | Manual + `Ref-2-7` |
-| 17 | Maps containing borders strictly use officially approved standard maps | Manual QA |
+## V. 常见错误检查（17 项）
 
-## VI. Additional Package & Scope Checks
+| 原编号 | 原要求要点 | 实际覆盖与仍需核验 |
+| --- | --- | --- |
+| 1 | 目录标题和页码间点线完整 | Layout-TOC 筛字段和样式；F9更新后视觉检查 |
+| 2 | 中英文标点不混用 | Err-2-11-12 部分模式筛查 |
+| 3 | 文献截图调整、清理边框杂点并注明出处 | Acad-2 筛文字说明；图像视觉核验 |
+| 4 | 化学式大小写、上下标正确 | Err-4-5-6 提供化学式待复核；不能代替化学含义判断 |
+| 5 | L、mL、μL；不以u代μ；mM与mm含义不同 | Err-4-5-6 筛支持单位、字形与间隔；浓度与长度语义人工 |
+| 6 | 普通数字单位间一个空格；%和°C不加空格 | Err-4-5-6、Err-6-TemperaturePercent；覆盖当前正文、摘要、表格活动文本，支持跨run及制表/换行分隔 |
+| 7 | 实验程序时间单位统一中文或英文 | Err-7 筛识别到的方法章节；未识别章节人工 |
+| 8 | 标题、正文的英文、数字及符号用英文字体 | Err-8 支持范围内筛查；图片内字人工 |
+| 9 | 标题编号后一个半角空格 | Err-9 筛已识别标题 |
+| 10 | 长标题按语义断行 | Word/PDF 视觉核验 |
+| 11 | 中文用中文标点，英文用英文标点；公式文献用英文 | Err-2-11-12 部分筛查；不能替换为页眉页脚检查 |
+| 12 | 设备厂商、多子图间用中文逗号 | Err-2-11-12 已知模式筛查；特殊名称人工 |
+| 13 | 物种和基因名按要求斜体 | Acad-15-16 已识别/指定名称；未知名称及生物学含义人工 |
+| 14 | 空格随前序中英文字符采用全角/半角 | Err-14 筛已识别段落，例外语境人工 |
+| 15 | 克 g 正体，重力加速度 g 斜体 | Err-15：明确称重/离心上下文检查字形；含义不明 WARN；不会把所有 g 一律斜体 |
+| 16 | -、–、—、~ 各有用途 | Ref-2-7 筛页码横线；其余语义人工 |
+| 17 | 地图版图正确，使用官方标准地图 | 人工核验来源与版本 |
 
-`Pkg-CRC`, `Pkg-XML`, `Pkg-Rels`, `Pkg-Clean`, `Pkg-Media` (baseline SHA-256 verification), and `WordCount` (`INFO`/`WARN` by mode target).
+## 报告如何保留人工任务
+
+实际 JSON/Markdown 报告的 `manual_review` 包含页面、图表、域更新、清单语义、生物命名，盲审时再加图片与签名隐名。它们默认 PENDING，自动检查不将其改成 PASS。`Pkg-CRC/XML/Rels/Clean/Media` 与字数统计是附加工程检查，不计入或替换原67项。
+
+字形扫描不覆盖页眉页脚、文本框、脚注及栅格图中的文字；删除修订不当作当前正文。稿件修订残留由 Pkg-Clean 单独报告。外部模板默认 INFO 的校级项目必须结合该校规则决定是否启用，不能把 INFO 当作通过。

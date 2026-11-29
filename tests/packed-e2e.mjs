@@ -149,7 +149,7 @@ test('installed tarball can generate and audit a thesis using only its shipped r
     assert.ok(summary.INFO > 0 && summary.WARN === 0 && summary.FAIL === 0);
     const tasks = report.manual_review;
     assert.deepEqual(tasks.map(task => task.id).sort(),
-      ['blind-images-signatures', 'refresh-fields', 'rendered-figures-tables', 'rendered-pages']);
+      ['biological-names', 'blind-images-signatures', 'checklist-semantics', 'refresh-fields', 'rendered-figures-tables', 'rendered-pages']);
     assert.ok(tasks.every(task => task.status === 'PENDING' && !task.action.includes(identity)));
     const md = await fs.readFile(path.join(consumer, 'good.md'), 'utf8');
     for (const task of tasks) assert.ok(md.includes('- [ ] ' + task.action));
@@ -181,7 +181,7 @@ test('installed tarball can generate and audit a thesis using only its shipped r
     assert.equal(summary.WARN, 1);
     assert.deepEqual(strict.checks.filter(c => c.status === 'WARN').map(c => c.check_id), ['Layout-TemplateStyles']);
     assert.deepEqual(strict.manual_review.map(task => task.id).sort(),
-      ['refresh-fields', 'rendered-figures-tables', 'rendered-pages']);
+      ['biological-names', 'checklist-semantics', 'refresh-fields', 'rendered-figures-tables', 'rendered-pages']);
   });
 
   await t.test('drift and a supplied identity reintroduced into the draft both fail', async () => {

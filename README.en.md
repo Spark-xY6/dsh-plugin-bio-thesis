@@ -2,9 +2,11 @@
 
 [简体中文](README.md) · English · Pure Python stdlib (zero extra installs) · Original files stay read-only
 
-Built so life-science graduates get both **a clean, manually editable Word style foundation** and **a practical discipline-specific pre-submission check**: lock **19 reusable Word Ribbon styles** (cover, headings, body, captions, three-line tables, bibliography, F9 TOC, and Author CV) in under 2 seconds, align multi-section drafts with landscape wide tables onto `.dotx`/`.docx` templates, and audit **67 real life-science formatting & blind-review pitfalls**—always saving onto a separate copy.
+Built so life-science graduates get both **a clean, manually editable Word style foundation** and **a practical discipline-specific pre-submission check**: lock **19 reusable Word Ribbon styles** (cover, headings, body, captions, three-line tables, bibliography, F9 TOC, and Author CV) in under 2 seconds, align multi-section drafts with landscape wide tables onto `.dotx`/`.docx` templates, and combine automated screening with human review using a **67-item life-science checklist**—always saving onto a separate copy.
 
-![Life-science 67-item self-check quick table and 19 reusable Word Ribbon styles](docs/images/lifesci-checklist-and-styles.png)
+![Typeset examples: italic g for relative centrifugal force, upright g for mass and upright microlitre units](docs/images/lifesci-checklist-and-styles.png)
+
+This is a typesetting illustration, not a Word screenshot. [Selectable-text display](docs/display-examples.html) · [Example notes and sources](docs/display-examples.md). Actual Word sample screenshots appear below.
 
 ## Where it adds real value (and what existing tools already cover)
 
@@ -12,16 +14,18 @@ Great general tools already exist: `ThuThesis`/`Typst`/`Quarto`/`docxtpl` work w
 
 - **1. Built-in 67-item Life-Science Thesis Self-Check Table (`audit` + exportable Word checklist `export-checklist`)**:
 
-| Pitfall Category | Common Mistake | Checked Standard |
+| Pitfall Category | Issues covered by the current preset | Checklist requirements (see mapping for automated coverage) |
 | --- | --- | --- |
-| **Genes, Enzymes & Naming** | Upright `TP53`, `EcoRI`/`Taq 1` missing space or using `1` for `I`, new factors called `Gene X` / `Protein Y` | Human *TP53* / mouse *Tp53* italic genes vs upright proteins; italic restriction enzymes with space before Roman numeral (*EcoR I*, *BamH I*, *Taq I*); ban `X`/`Y` placeholders |
+| **Genes, Enzymes & Naming** | Upright gene `TP53`; `EcoRI` omits the preset's space, or `Taq 1` uses `1` for `I`; new factors called `Gene X` / `Protein Y` | Human *TP53* / mouse *Tp53* italic genes vs upright protein TP53; under this preset, italic enzyme stem followed by a space and upright Roman numeral (*EcoR* I, *BamH* I, *Taq* I); ban `X`/`Y` placeholders |
 | **Formulas, 4 Dashes & Polarity** | Unsubscripted `H2O`/`Ca2+`, full-width `（NH4）2SO4`, mixing `-`/`–`/`—`/`~` (high-energy bond) | Proper sub/superscripts & ASCII `()`; distinct hyphen `-`, en dash `–`, bond `—COOH`, high-energy `~`; `5′-`/`3′-` and `N-`/`C-` |
-| **Protocols, Two `g`s & Punctuation** | `10 uL`, `37 °C`, upright `12,000 × g`, mixed `小时`/`min`, dunhao in subpanels | `10 µL` (no `uL`) vs `37°C`/`95%`; italic *g* (centrifugal force) vs upright `g` (gram); single time convention in Ch. 2; Chinese commas in `图 1.1 A，B` & vendor pairs |
+| **Protocols, Two `g`s & Punctuation** | `10 uL`, missing space in `10μL`, ambiguous centrifugation notation `12000 g`, mixed `小时`/`min`, dunhao in subpanels | 37°C and 95% with no space; 10 μL (upright unit and a space after the number; µL is also accepted); 12,000 × <i>g</i> for relative centrifugal force (only <i>g</i> italic) vs upright 5 g for mass; single time convention in Ch. 2; Chinese commas in `图 1.1 A，B` & vendor pairs |
 | **Scale Bars, Adapted Figs & Stats** | Raw confocal/EM software scale bars left on images, `修改自` mid-caption, stats without test/*P* | **Ban raw instrument scale bars** (consistent custom scale bars); `≥ 7.5 pt` text, uppercase `A, B, C`; `修改自` at **caption end**; test + *n* + *P*-value |
 | **Ch. 1.2 Aims, Blind Review & Acronyms** | Ch. `1.2` reads like summary, first-person `我/我们`, collaborator names left in blind-review captions | `1.2` states open questions/plan; third-person phrasing; anonymize blind-review lab contributors; first-mention-only expansion per scope |
-| **7-Point Nature Refs & Published DOIs** | Superscript after period, `and` for `&`, `ELife` casing bug, **DOIs left on published papers** | Spaced initials, sentence-case titles, *italic* journal (preserve `eLife`/`iScience`), **bold** volume, `–` pages, `(Year)` no period, **strip DOIs once published** |
+| **7-Point Nature Refs & Published DOIs** | Superscript after period, `and` for `&`, `ELife` casing bug, **DOIs left on published papers** | Spaced initials, sentence-case titles, *italic* journal (preserve `eLife`/`iScience`), **bold** volume, `–` pages, no punctuation between pages and `(Year)`; a final period is allowed, **strip DOIs once published** |
 
-> Roadmap note: this release nails structural layout, reusable Word styles, and objective 67-item formatting defects; future updates will pair with prose-level refinement for wordy or vague life-science phrasing.
+> Source: the qualify thesis self-check checklist dated 2026-05-07. Item V-6 requires **37°C and 95% without spaces**, while ordinary quantities use 10 μL. An automated PASS does not certify all 67 items; source use, statistics, biological meaning and page layout still require human review. [Item-by-item coverage](skills/bio-thesis-formatter/references/self-check-67-matrix.md)
+
+> Roadmap note: this release nails structural layout, reusable Word styles, and automatically detectable formatting defects within the checklist; future updates will pair with prose-level refinement for wordy or vague life-science phrasing.
 
 - **2. 19 Reusable Word Ribbon Style Modules built for continued manual editing (plus 1-JSON school switching)**:
   - Instead of hard-coding inline font sizes that break the next time you insert a section or table, `init` locks 19 semantic styles (`CoverTitle`, `Heading1Chapter`, `Heading2Sec`, `BodyTextZH`, `FigureCaption`, `TableTitle`/`TableCell`/`TableNote`, `BibEntry`, `TOC1`/`TOC2`, and `AuthorCV` alongside `01..13` slots) into Word's native Style Gallery—ready in `< 2` seconds while bypassing 14 deep XML traps across 7 categories (`PAGE`, `NUMBER`, `STYLE`, `DIRECT`, `MEDIA`, `IDENTITY`, `TOC`), and switching school font sizes/header rules/reference style (`Nature → GB/T 7714`) via a single JSON file with `0 FAIL`.

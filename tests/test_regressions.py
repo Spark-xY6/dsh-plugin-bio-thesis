@@ -896,10 +896,12 @@ class RegressionTests(unittest.TestCase):
                 'disabled_checks': ['Acad-14', 'Acad-CV', 'Err-7', 'Err-2-11-12', 'Err-14'],
             }
         }), encoding='utf-8')
-        relaxed = self.audit(defect_doc, '--profile-config', custom_override)
+        relaxed = self.audit(defect_doc, '--profile-config', custom_override, returncode=1)
         for cid in ('Acad-14', 'Acad-CV', 'Err-7', 'Err-2-11-12', 'Err-14'):
             self.assertEqual(relaxed[cid]['status'], 'INFO', cid)
         self.assertEqual(relaxed['Ref-2-7']['status'], 'PASS')
+        # 关闭中文全角空格规则不等于允许数值与单位之间使用全角空格。
+        self.assertEqual(relaxed['Err-4-5-6']['status'], 'FAIL')
 
         # Valid biomedical terms & enumerations must NOT false-trigger Acad-14, Err-2-11-12, Err-7, or Err-14
         def inject_false_positive_guards(root):
@@ -995,6 +997,178 @@ class RegressionTests(unittest.TestCase):
         leaked_res = self.audit(leaked_cv, '--review-stage', 'blind', returncode=1)
         self.assertEqual(leaked_res['Acad-CV']['status'], 'FAIL')
         self.assertEqual(leaked_res['Acad-10-Blind']['status'], 'FAIL')
+
+
+    def test_qualify_units_and_nomenclature_reach_the_cli(self):
+        # 用真实命令入口测试，坏例与正确对照都写入合成 Word 文档。
+        baseline = self.work / 'qualify-baseline.docx'
+        self.invoke('init', '--output', baseline, '--review-stage', 'final')
+        cases = [
+            ('temperature-space', [('37 °C', False)], 'Err-6-TemperaturePercent', 'FAIL'),
+            ('temperature-nbsp', [('37\u00a0°C', False)], 'Err-6-TemperaturePercent', 'FAIL'),
+            ('temperature-symbol-space', [('37° C', False)], 'Err-6-TemperaturePercent', 'FAIL'),
+            ('percent-space', [('95 %', False)], 'Err-6-TemperaturePercent', 'FAIL'),
+            ('percent-narrow-space', [('95\u202f%', False)], 'Err-6-TemperaturePercent', 'FAIL'),
+            ('temperature-split', [('37', False), (' ', False), ('°C', False)], 'Err-6-TemperaturePercent', 'FAIL'),
+            ('temperature-correct', [('37°C，95%', False)], 'Err-6-TemperaturePercent', 'PASS'),
+            ('ul-ascii-before-chinese', [('加入10uL试剂', False)], 'Err-4-5-6', 'FAIL'),
+            ('ul-missing-space', [('加入10μL试剂', False)], 'Err-4-5-6', 'FAIL'),
+            ('ul-two-spaces', [('10  μL', False)], 'Err-4-5-6', 'FAIL'),
+            ('ul-italic', [('10 ', False), ('μL', True)], 'Err-4-5-6', 'FAIL'),
+            ('ul-partly-italic', [('10 ', False), ('µ', True), ('L', False)], 'Err-4-5-6', 'FAIL'),
+            ('ul-correct', [('10 μL，20 µL，50 mL', False)], 'Err-4-5-6', 'PASS'),
+            ('mass-italic', [('称取5 ', False), ('g', True)], 'Err-15', 'FAIL'),
+            ('rcf-upright', [('12,000 × g离心', False)], 'Err-15', 'FAIL'),
+            ('rcf-bare-upright', [('12000 g离心', False)], 'Err-15', 'FAIL'),
+            ('rcf-split', [('12,000', False), (' × ', False), ('g', False)], 'Err-15', 'FAIL'),
+            ('rcf-mass-correct', [('12,000 × ', False), ('g', True), ('离心；称取5 g', False)], 'Err-15', 'PASS'),
+            ('mass-in-centrifuge-tube', [('离心管中称取5 g', False)], 'Err-15', 'PASS'),
+            ('mass-then-rcf-bad', [('称取5 g样品后以12,000 g离心', False)], 'Err-15', 'FAIL'),
+            ('mass-then-rcf-good', [('称取5 g样品后以12,000 ', False), ('g', True), ('离心', False)], 'Err-15', 'PASS'),
+            ('ambiguous-g-upright', [('12,000 g，10 min，4°C', False)], 'Err-15', 'WARN'),
+            ('ambiguous-g-italic', [('12,000 ', False), ('g', True), ('，10 min，4°C', False)], 'Err-15', 'WARN'),
+            ('enzyme-upright', [('BamH I', False)], 'Acad-15-16', 'FAIL'),
+            ('enzyme-digit', [('Taq', True), (' 1', False)], 'Acad-15-16', 'FAIL'),
+            ('enzyme-number-italic', [('EcoR I', True)], 'Acad-15-16', 'FAIL'),
+            ('enzyme-no-space', [('BamH', True), ('I', False)], 'Acad-15-16', 'FAIL'),
+            ('enzyme-pfu', [('Pfu', False)], 'Acad-15-16', 'FAIL'),
+            ('enzyme-correct', [('Taq', True), (' I、', False), ('Pfu', True), ('、', False), ('BamH', True), (' I', False)], 'Acad-15-16', 'PASS'),
+            ('gene-split-upright', [('Tp', False), ('53', False)], 'Acad-15-16', 'FAIL'),
+            ('species-split-upright', [('Mus ', True), ('musculus', False)], 'Acad-15-16', 'FAIL'),
+            ('gene-species-correct', [('Tp', True), ('53', True), ('、', False), ('Mus ', True), ('musculus', True)], 'Acad-15-16', 'PASS'),
+        ]
+        def insert_runs(root, pieces, hidden=None):
+            body = root.find(W + 'body')
+            index = next(i for i, el in enumerate(body) if visible(el).strip() == '参考文献')
+            paragraph = ET.Element(W + 'p')
+            ET.SubElement(ET.SubElement(paragraph, W + 'pPr'), W + 'pStyle', {W + 'val': 'BodyTextZH'})
+            if hidden == 'txbxContent':
+                outer = ET.SubElement(paragraph, W + 'r')
+                pict = ET.SubElement(outer, W + 'pict')
+                shape = ET.SubElement(pict, '{urn:schemas-microsoft-com:vml}shape')
+                textbox = ET.SubElement(shape, '{urn:schemas-microsoft-com:vml}textbox')
+                container = ET.SubElement(ET.SubElement(textbox, W + 'txbxContent'), W + 'p')
+            else:
+                container = ET.SubElement(paragraph, W + hidden) if hidden else paragraph
+            for value, italic in pieces:
+                run = ET.SubElement(container, W + 'r')
+                ET.SubElement(ET.SubElement(run, W + 'rPr'), W + 'i', {W + 'val': '1' if italic else '0'})
+                ET.SubElement(run, W + 't', {'{http://www.w3.org/XML/1998/namespace}space': 'preserve'}).text = value
+            body.insert(index, paragraph)
+        for label, pieces, check_id, expected in cases:
+            with self.subTest(label=label):
+                candidate = self.work / (label + '.docx')
+                modify(baseline, candidate, {MAIN: lambda root: insert_runs(root, pieces)})
+                result = self.audit(candidate, '--genes', 'Tp53', returncode=1 if expected == 'FAIL' else 0)
+                self.assertEqual(result[check_id]['status'], expected)
+        for hidden in ('del', 'moveFrom', 'txbxContent'):
+            with self.subTest(hidden=hidden):
+                candidate = self.work / (hidden + '.docx')
+                modify(baseline, candidate, {MAIN: lambda root: insert_runs(root, [('37 °C，10uL，BamHI，12,000 × g', False)], hidden)})
+                result = self.audit(candidate, returncode=1 if hidden in ('del', 'moveFrom') else 0)
+                if hidden in ('del', 'moveFrom'):
+                    self.assertEqual(result['Pkg-Clean']['status'], 'FAIL')
+                for check_id in ('Err-6-TemperaturePercent', 'Err-4-5-6', 'Err-15', 'Acad-15-16'):
+                    self.assertEqual(result[check_id]['status'], 'PASS')
+        for style in ('AbstractBodyZH', 'AbstractBodyEN', 'BodyTextZH'):
+            with self.subTest(scope=style):
+                candidate = self.work / (style + '-spacing.docx')
+                def inject_scope(root):
+                    scope = list(root.iter(W + 'p'))
+                    if style == 'BodyTextZH':
+                        # The first BodyTextZH in the master is a front-matter declaration.
+                        # Exercise actual chapter prose, not intentionally excluded legal text.
+                        chapter = next(i for i, p in enumerate(scope)
+                                       if '第一章' in visible(p) and p.find(f'./{W}pPr/{W}pStyle') is not None
+                                       and p.find(f'./{W}pPr/{W}pStyle').get(W + 'val') == 'Heading1Chapter')
+                        scope = scope[chapter + 1:]
+                    paragraph = next(p for p in scope
+                                     if p.find(f'./{W}pPr/{W}pStyle') is not None
+                                     and p.find(f'./{W}pPr/{W}pStyle').get(W + 'val') == style)
+                    ET.SubElement(ET.SubElement(paragraph, W + 'r'), W + 't').text = ' 37 °C and 95 %'
+                modify(baseline, candidate, {MAIN: inject_scope})
+                self.assertEqual(self.audit(candidate, returncode=1)['Err-6-TemperaturePercent']['status'], 'FAIL')
+        for separator in ('tab', 'br', 'cr'):
+            with self.subTest(separator=separator):
+                candidate = self.work / (separator + '-temperature.docx')
+                def inject_separator(root):
+                    insert_runs(root, [('37', False), ('°C', False)])
+                    p = next(p for p in root.iter(W + 'p') if visible(p) == '37°C')
+                    ET.SubElement(p.findall(W + 'r')[0], W + separator)
+                modify(baseline, candidate, {MAIN: inject_separator})
+                self.assertEqual(self.audit(candidate, returncode=1)['Err-6-TemperaturePercent']['status'], 'FAIL')
+        # 外部模板默认不强加这两项校级规则；显式启用后仍须检出。
+        candidate = self.work / 'school-rules.docx'
+        modify(baseline, candidate, {MAIN: lambda root: insert_runs(root, [('37 °C；12,000 × g', False)])})
+        result = self.audit(candidate, '--template', baseline)
+        for check_id in ('Err-6-TemperaturePercent', 'Err-15'):
+            self.assertEqual(result[check_id]['status'], 'INFO')
+        config = self.work / 'qualify-rules.json'
+        config.write_text(json.dumps({'audit': {'template_checks': ['Err-6-TemperaturePercent', 'Err-15']}}), encoding='utf-8')
+        result = self.audit(candidate, '--template', baseline, '--profile-config', config, returncode=1)
+        for check_id in ('Err-6-TemperaturePercent', 'Err-15'):
+            self.assertEqual(result[check_id]['status'], 'FAIL')
+
+    def test_italic_inheritance_and_toggle(self):
+        # Exercise Word's actual toggle semantics, including docDefaults and run overrides.
+        sys.path.insert(0, str(SKILL / 'scripts'))
+        from audit_thesis_docx import StyleResolver
+        styles = ET.fromstring(f'''<w:styles xmlns:w="{W[1:-1]}">
+          <w:docDefaults><w:rPrDefault><w:rPr><w:i/></w:rPr></w:rPrDefault></w:docDefaults>
+          <w:style w:type="paragraph" w:styleId="Base"><w:rPr><w:i/></w:rPr></w:style>
+          <w:style w:type="paragraph" w:styleId="Child"><w:basedOn w:val="Base"/><w:rPr><w:i/></w:rPr></w:style>
+          <w:style w:type="paragraph" w:styleId="NoToggle"><w:basedOn w:val="Child"/><w:rPr><w:i w:val="0"/></w:rPr></w:style>
+          <w:style w:type="character" w:styleId="Em"><w:rPr><w:i/></w:rPr></w:style>
+        </w:styles>''')
+        resolver = StyleResolver(styles)
+        for sid, char, direct, expected in [
+            (None, None, None, True), ('Base', None, None, False),
+            ('Child', None, None, True), ('NoToggle', None, None, True),
+            ('Child', 'Em', None, False), ('Child', 'Em', '1', True),
+            ('Child', None, '0', False),
+        ]:
+            with self.subTest(style=sid, character=char, direct=direct):
+                p = ET.Element(W + 'p')
+                if sid:
+                    ET.SubElement(ET.SubElement(p, W + 'pPr'), W + 'pStyle', {W + 'val': sid})
+                r = ET.SubElement(p, W + 'r')
+                rp = ET.SubElement(r, W + 'rPr')
+                if char:
+                    ET.SubElement(rp, W + 'rStyle', {W + 'val': char})
+                if direct is not None:
+                    ET.SubElement(rp, W + 'i', {W + 'val': direct})
+                self.assertEqual(resolver.effective_italic(r, p), expected)
+
+    def test_qualify_reference_period_and_body_font(self):
+        baseline = self.work / 'qualify-reference-font.docx'
+        self.invoke('init', '--output', baseline, '--review-stage', 'final')
+        for label, before_year, expected in [('final-period', False, 'PASS'), ('page-comma', True, 'FAIL')]:
+            def change_reference(root):
+                p = next(p for p in root.iter(W + 'p') if 'Example, A. B.' in visible(p))
+                texts = list(p.iter(W + 't'))
+                if before_year:
+                    for t in texts:
+                        if '(' in (t.text or ''):
+                            t.text = t.text.replace(' (', ', (')
+                else:
+                    texts[-1].text = texts[-1].text.rstrip('.') + '.'
+            candidate = self.work / (label + '.docx')
+            modify(baseline, candidate, {MAIN: change_reference})
+            self.assertEqual(self.audit(candidate, returncode=1 if expected == 'FAIL' else 0)['Ref-2-7']['status'], expected)
+        def arial_body(root):
+            style = next(st for st in root.iter(W + 'style') if st.get(W + 'styleId') == 'BodyTextZH')
+            fonts = style.find(f'./{W}rPr/{W}rFonts')
+            fonts.set(W + 'ascii', 'Arial')
+            fonts.set(W + 'hAnsi', 'Arial')
+        candidate = self.work / 'body-arial.docx'
+        modify(baseline, candidate, {'word/styles.xml': arial_body})
+        self.assertEqual(self.audit(candidate, returncode=1)['Err-8']['status'], 'FAIL')
+        def chinese_first(root):
+            t = next(t for t in root.iter(W + 't') if 'Example, A. B.' in (t.text or ''))
+            t.text = t.text.replace('Example, A. B.', '示例作者，甲。')
+        candidate = self.work / 'chinese-reference-first.docx'
+        modify(baseline, candidate, {MAIN: chinese_first})
+        self.assertEqual(self.audit(candidate)['Ref-2-7']['status'], 'PASS')
 
 
 if __name__ == '__main__':
