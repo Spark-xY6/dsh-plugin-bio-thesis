@@ -112,4 +112,14 @@ python3 -B scripts/bio_thesis.py audit \
 
 Map every `FAIL`/`WARN` finding to [self-check-67-matrix.md](references/self-check-67-matrix.md), resolve structural/typography issues in a new output copy, then finish with manual Word `F9` TOC update and print/PDF visual inspection.
 
-Use `audit --fail-on-warn` for an opt-in strict submission gate. Include pending tasks from `manual_review` when summarizing the JSON report. Full reports may contain document text and local paths.
+### Mandatory per-item delivery gate
+
+Every final delivery must pass the complete 67-item checklist plus the required human/page review tasks. Default `audit` exits successfully only when `delivery_gate.allow_delivery` is true. A generated candidate, zero automatic FAIL findings, or a Word checklist containing ticks alone does not establish completion. Any missing item, unresolved warning, failed check or unverified manual task means **FAIL — revise and recheck; do not describe delivery as complete**.
+
+- Create a new unchecked record with `--review-template`; never prefill all items as passed. Keep every original requirement and ID. Check all parts of each requirement, including its conditions and exceptions.
+- For each item, record the actual scope, result, reviewer, time and evidence file/location/observation/hash, then tick it. Results are `符合要求`, `无` or `已按要求修改`. `无` requires the inspected scope and a concrete reason. A modified item additionally requires the change description and a fresh recheck whose final result is `符合要求` or `无`.
+- Supply the completed record with `--review-record`. The gate binds it to the exact DOCX, selected rules, automatic findings and checker version. A changed manuscript or rule set invalidates the old record; create a new one and verify the current version. Preserve earlier records as history.
+- Record machine work as machine work. Required human tasks must actually be checked by a person, including page appearance and meanings that XML cannot establish. Human review may start from machine output; it does not require rewriting everything by hand. A reviewer name and `human` field are declarations, not software authentication of identity; never invent them.
+- `--check-only` is for diagnostics and never grants delivery, even when its process exits 0. `--fail-on-warn` only tightens that diagnostic exit code; the normal delivery gate always blocks unresolved WARN and FAIL findings.
+
+Read [the response rules and evidence example](../../docs/checklist-delivery.md). Retain the per-item JSON record and full Markdown audit with the final candidate. Full reports may contain document text and local paths.

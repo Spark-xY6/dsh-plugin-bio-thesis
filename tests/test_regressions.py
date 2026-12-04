@@ -113,7 +113,7 @@ class RegressionTests(unittest.TestCase):
 
     def audit(self, doc, *args, returncode=0):
         report = self.work / 'report.json'
-        self.invoke('audit', '--docx', doc, '--json-report', report, *args, returncode=returncode)
+        self.invoke('audit', '--docx', doc, '--json-report', report, '--check-only', *args, returncode=returncode)
         findings = json.loads(report.read_text(encoding='utf-8'))['checks']
         return {c['check_id']: c for c in findings}
 

@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import asdict, dataclass
 
+import checklist_gate
 from docx_package import has_main_relationship, identity_parts, read_template, resolve_target, same_path, staged_file, word_main_type
 from init_thesis_docx import _resolve_page_dxa, load_effective_preset
 from repair_margins import _direct_equal_length_compatible, align_section_indices, elem_has_field
@@ -2030,8 +2031,9 @@ def run_audit(args: argparse.Namespace) -> tuple[dict, list[CheckResult]]:
 
 def _report_paths(args: argparse.Namespace) -> dict[str, pathlib.Path]:
     paths = {}
-    inputs = [pathlib.Path(value) for value in (args.docx, args.base_docx, args.template, args.profile_config) if value]
-    for kind, value in (('json', args.json_report), ('md', args.md_report)):
+    inputs = [pathlib.Path(value) for value in (args.docx, args.base_docx, args.template, args.profile_config, args.review_record) if value]
+    inputs.extend(checklist_gate.evidence_paths(args.review_record))
+    for kind, value in (('json', args.json_report), ('md', args.md_report), ('review_template', args.review_template)):
         if not value:
             continue
         path = pathlib.Path(value).resolve()
@@ -2039,8 +2041,11 @@ def _report_paths(args: argparse.Namespace) -> dict[str, pathlib.Path]:
             raise PermissionError(f'Refusing to write reports inside skill directory: {path}')
         if any(same_path(path, source) for source in [*inputs, *paths.values()]):
             raise ValueError(f'Report path aliases an input or other report: {path}')
-        if path.suffix.lower() != '.' + kind:
-            raise ValueError(f'Report must have a .{kind} extension: {path}')
+        suffix = 'json' if kind == 'review_template' else kind
+        if path.suffix.lower() != '.' + suffix:
+            raise ValueError(f'Report must have a .{suffix} extension: {path}')
+        if kind == 'review_template' and path.exists():
+            raise FileExistsError(f'Refusing to overwrite an existing review template: {path}')
         paths[kind] = path
     return paths
 
@@ -2059,12 +2064,14 @@ def _manual_review(review_stage: str) -> list[dict[str, str]]:
 
 
 def _write_reports(paths, stats: dict, results: list[CheckResult], counts: dict[str, int],
-                   manual_review: list[dict[str, str]]) -> None:
+                   manual_review: list[dict[str, str]], delivery_gate: dict, review_template: dict) -> None:
     notice = "完整报告可能包含本地文件路径和论文原文片段。向他人分享前请检查这些内容。"
     payload = {"stats": stats, "checks": [asdict(r) for r in results], "review_summary": counts,
-               "manual_review": manual_review, "report_notice": notice}
+               "manual_review": manual_review, "report_notice": notice, "delivery_gate": delivery_gate}
     for kind, destination in paths.items():
-        if kind == 'json':
+        if kind == 'review_template':
+            text = json.dumps(review_template, ensure_ascii=False, indent=2) + '\n'
+        elif kind == 'json':
             text = json.dumps(payload, ensure_ascii=False, indent=2) + '\n'
         else:
             lines = ['# Bio-Thesis Formatting Audit Report', '', f"- DOCX: `{stats.get('docx')}`",
@@ -2073,13 +2080,14 @@ def _write_reports(paths, stats: dict, results: list[CheckResult], counts: dict[
                      '', notice, '', '## 自动检查统计', '',
                      ' · '.join(f'{status} {count}' for status, count in counts.items()),
                      '', '## 人工待复核', '']
-            lines.extend(f"- [ ] {item['action']}" for item in manual_review)
+            lines.extend(f"- [{'x' if item['status'] == 'PASS' else ' '}] {item['action']}" for item in manual_review)
+            lines.extend(['', *checklist_gate.markdown_rows(delivery_gate)])
             lines.extend(['', '## Findings', ''])
             for result in results:
                 lines.append(f'- **[{result.status}] {result.check_id}** ({result.checklist_ref}): {result.summary}')
                 lines.extend(f'  - {detail}' for detail in result.details)
             text = '\n'.join(lines) + '\n'
-        with staged_file(destination) as stage:
+        with staged_file(destination, overwrite=(kind != 'review_template')) as stage:
             stage.write_text(text, encoding='utf-8')
 
 
@@ -2096,6 +2104,9 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--species", help="Comma-separated Latin species binomials requiring italics")
     p.add_argument("--sensitive-names", help="Comma-separated author/advisor tokens to scan in blind mode")
     p.add_argument("--fail-on-warn", action="store_true", help="Also exit 1 for audit warnings; INFO is advisory")
+    p.add_argument("--review-record", help="Completed per-item JSON review bound to this document and its evidence")
+    p.add_argument("--review-template", help="Write a new, entirely unchecked JSON review template outside the skill directory")
+    p.add_argument("--check-only", action="store_true", help="Diagnostic exit codes only; never authorizes completed delivery")
     p.add_argument("--json-report", help="Optional JSON report path (outside skill dir)")
     p.add_argument("--md-report", help="Optional Markdown report path (outside skill dir)")
 
@@ -2107,7 +2118,16 @@ def run_parsed(args: argparse.Namespace) -> int:
         counts = dict.fromkeys(("PASS", "WARN", "FAIL", "INFO"), 0)
         for result in results:
             counts[result.status] += 1
-        _write_reports(paths, stats, results, counts, _manual_review(args.review_stage))
+        manual = _manual_review(args.review_stage)
+        catalog = checklist_gate.load_catalog()
+        context = checklist_gate.review_context(args, stats, results)
+        gate, review_template = checklist_gate.evaluate(args.review_record, context, catalog, manual, results,
+                                                       diagnostic_only=args.check_only)
+        if checklist_gate.file_hash(pathlib.Path(args.docx)) != stats['sha256'].lower():
+            raise ValueError('Document changed during audit; rerun on a frozen candidate')
+        for task, checked in zip(manual, gate['rows']['manual_review']):
+            task['status'] = checked['status']
+        _write_reports(paths, stats, results, counts, manual, gate, review_template)
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
@@ -2117,7 +2137,10 @@ def run_parsed(args: argparse.Namespace) -> int:
         for d in r.details[:6]:
             print(f"    -> {d}")
     print(f"AUDIT_SUMMARY=FAIL:{counts['FAIL']} WARN:{counts['WARN']} PASS:{counts['PASS']}")
-    return 1 if counts["FAIL"] or (args.fail_on_warn and counts["WARN"]) else 0
+    print(f"DELIVERY_GATE={gate['status']} CHECKLIST={gate['counts']['items']['passed']}/67 ALLOW_DELIVERY={gate['allow_delivery']}")
+    if args.check_only:
+        return 1 if counts["FAIL"] or (args.fail_on_warn and counts["WARN"]) else 0
+    return 0 if gate['allow_delivery'] else 1
 
 
 def main(argv: list[str] | None = None) -> int:

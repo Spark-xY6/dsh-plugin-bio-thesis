@@ -8,6 +8,8 @@ Built so life-science graduates get both **a clean, manually editable Word style
 
 This is a typesetting illustration, not a Word screenshot. [Selectable-text display](docs/display-examples.html) · [Example notes and sources](docs/display-examples.md). Actual Word sample screenshots appear below.
 
+Final delivery now requires an explicit response and evidence for every checklist item. Missing items, unresolved automatic findings, changes without a recheck, and pending human review block the default audit. The diagnostic `--check-only` mode never grants delivery. [Response rules and example (Chinese)](docs/checklist-delivery.md).
+
 ## Where it adds real value (and what existing tools already cover)
 
 Great general tools already exist: `ThuThesis`/`Typst`/`Quarto`/`docxtpl` work well when authoring from source; `format-thesis-docx`, `DocFormatTool`, and `standardize-docx-format` handle single-section template formatting cleanly. Rather than reinventing generic page layout, this plugin focuses on **three gaps that repeatedly trip up life-science Word theses**:

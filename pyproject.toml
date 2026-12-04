@@ -16,4 +16,7 @@ bio-thesis = "bio_thesis:main"
 
 [tool.setuptools]
 package-dir = { "" = "skills/bio-thesis-formatter/scripts" }
-py-modules = ["bio_thesis", "init_thesis_docx", "audit_thesis_docx", "docx_package", "repair_margins"]
+py-modules = [
+  "bio_thesis", "init_thesis_docx", "audit_thesis_docx",
+  "checklist_gate", "docx_package", "repair_margins",
+]
